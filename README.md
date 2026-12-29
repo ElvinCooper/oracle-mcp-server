@@ -20,6 +20,36 @@ del soporte del propio driver). Ver [Notas sobre Oracle 11g y modo thick](#8-not
 
 **Soporta múltiples conexiones a Oracle** y funciona con cualquier cliente MCP: opencode, Claude Code, Cursor, Codex, Continue.dev, etc.
 
+## Cómo funciona
+
+El cliente MCP inicia el servidor como un proceso local y se comunica con él por
+`stdio`. FastMCP recibe las llamadas a herramientas; el servidor aplica las
+validaciones correspondientes y usa el pool de la conexión seleccionada para
+acceder a Oracle mediante `python-oracledb` en modo thick y Oracle Instant Client.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/oracle-mcp-dark.png">
+  <img src="docs/diagrams/oracle-mcp.png" alt="Funcionamiento del MCP: cliente por stdio, FastMCP, validación SQL, pools por conexión, Instant Client y Oracle 11g, con retorno de resultados al cliente.">
+</picture>
+
+[Ampliar diagrama](docs/diagrams/oracle-mcp.png) ·
+[Versión oscura](docs/diagrams/oracle-mcp-dark.png) ·
+[HTML editable y autónomo](docs/diagrams/oracle-mcp.html) (descargar y abrir en el navegador).
+
+- **Inicio:** `config.py` carga las variables de entorno y `.env`; `db.py`
+  inicializa el cliente thick una sola vez e intenta crear un pool por conexión.
+- **Lectura:** `run_query` valida `SELECT`/`WITH` y rechaza múltiples sentencias.
+  Devuelve las filas, el límite aplicado y un indicador de truncamiento.
+- **Escritura:** `execute_statement` exige
+  `ORACLE_CONN_<NAME>_ALLOW_WRITE=true` y `confirm=true`; después ejecuta la
+  sentencia y confirma la transacción. En modo legacy usa `ORACLE_ALLOW_WRITE`.
+- **Exploración:** `list_tables` y `describe_table` consultan metadatos de Oracle.
+  `list_connections` devuelve las conexiones configuradas sin consultar la base.
+- **Cierre:** el ciclo de vida del servidor cierra los pools al terminar.
+
+El diagrama representa el flujo de ejecución; las herramientas de instalación,
+pruebas y CI quedan fuera. Creado con `stack-diagram`.
+
 ## ⚡ Quick Start (puesta en marcha rápida)
 
 ```powershell
